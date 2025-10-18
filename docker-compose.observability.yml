@@ -1,0 +1,41 @@
+
+services:
+  indexer:
+    build: ./services/indexer
+    image: sdc-day6-indexer:latest
+    environment:
+      HF_EMBEDDINGS_MODEL: "sentence-transformers/all-MiniLM-L6-v2"
+      PERSIST_DIR: "/data/chroma"
+    volumes: [ "./data:/data" ]
+
+  query:
+    build: ./services/query
+    image: sdc-day6-query:latest
+    environment:
+      HF_EMBEDDINGS_MODEL: "sentence-transformers/all-MiniLM-L6-v2"
+      PERSIST_DIR: "/data/chroma"
+    volumes: [ "./data:/data" ]
+
+  gateway:
+    build: ./gateway
+    image: sdc-day6-gateway:latest
+    depends_on: [ indexer, query ]
+    ports: [ "8080:8080" ]
+
+  prometheus:
+    image: prom/prometheus:v2.55.0
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports: [ "9090:9090" ]
+    depends_on: [ indexer, query ]
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    environment:
+      - GF_INSTALL_PLUGINS=grafana-piechart-panel
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: [ "3000:3000" ]
+    depends_on: [ prometheus ]
+
